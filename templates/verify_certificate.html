@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Certificate verification · SkillTrack</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: #f1f5f9; margin: 0; padding: 24px; color: #0f172a; }
+    .card { max-width: 520px; margin: 40px auto; background: #fff; border-radius: 16px; padding: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, .1); }
+    h1 { font-size: 20px; margin: 0 0 16px; }
+    .ok { color: #047857; font-weight: 700; }
+    .bad { color: #be123c; font-weight: 700; }
+    .muted { color: #64748b; font-size: 14px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 16px 0 0; }
+    dt { font-weight: 700; color: #334155; }
+    dd { margin: 0; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>SkillTrack certificate verification</h1>
+    {% if valid %}
+      <p class="ok">✓ Certificate is valid</p>
+      <dl>
+        <dt>Recipient</dt><dd>{{ recipient }}</dd>
+        <dt>Course</dt><dd>{{ module_title }}</dd>
+        <dt>Issued</dt><dd>{{ issued|date:"d M Y" }}</dd>
+        <dt>Certificate ID</dt><dd>{{ cert_id }}</dd>
+      </dl>
+    {% elif found %}
+      <p class="bad">Certificate is not yet approved</p>
+      <p class="muted">Status: {{ status }}. This certificate is not valid until HR approves it.</p>
+    {% else %}
+      <p class="bad">No certificate matches this ID</p>
+      <p class="muted">Check the ID printed on the certificate and try again. Certificate ID entered: {{ cert_id }}</p>
+    {% endif %}
+  </div>
+</body>
+</html>
