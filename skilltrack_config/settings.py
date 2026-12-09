@@ -112,8 +112,9 @@ else:
 # Database selection:
 #   1. DATABASE_URL=postgresql://user:password@host:5432/dbname  (most hosts provide this)
 #   2. USE_POSTGRES=1 with POSTGRES_* variables
-#   3. Otherwise SQLite (db.sqlite3 in the project folder; fine for local use only)
+#   3. Otherwise SQLite (db.sqlite3 in the project folder by default)
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+SQLITE_PATH = os.environ.get("SQLITE_PATH", str(BASE_DIR / "db.sqlite3")).strip()
 if DATABASE_URL:
     parsed = urlparse(DATABASE_URL)
     if parsed.scheme not in ("postgres", "postgresql"):
@@ -144,7 +145,7 @@ else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            "NAME": SQLITE_PATH or BASE_DIR / "db.sqlite3",
         }
     }
 

@@ -50,7 +50,7 @@ Change demo passwords before using this outside a local classroom/demo environme
 3. Sign out and sign back in as `sohan`. Open the same conversation to read the Manager's reply and continue the conversation.
 
 ## Database
-SQLite is used by default for local development and creates `db.sqlite3` in this folder. For PostgreSQL, set `DATABASE_URL=postgresql://user:password@host:5432/dbname` (or `USE_POSTGRES=1` with the `POSTGRES_*` variables) before running migrations.
+SQLite is used by default and creates `db.sqlite3` in this folder. Set `SQLITE_PATH` to choose another SQLite file location, for example `/var/data/db.sqlite3` on Render with a persistent disk mounted at `/var/data`. For PostgreSQL instead, set `DATABASE_URL=postgresql://user:password@host:5432/dbname` (or `USE_POSTGRES=1` with the `POSTGRES_*` variables) before running migrations.
 
 ## Role-specific workspaces
 - **Employee:** personal progress, AI recommendations, training library, quizzes, badges, certificates, and a message composer/conversation history to contact a Manager.
@@ -99,7 +99,8 @@ WebSocket endpoint: `/ws/notifications/`. It uses the authenticated Django sessi
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated host names, e.g. `skilltrack.onrender.com` (no `https://`). | `127.0.0.1,localhost` |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Optional. Full origins, e.g. `https://skilltrack.onrender.com`. Derived from ALLOWED_HOSTS if not set. | derived |
 | `DJANGO_SECURE_COOKIES` | Optional override for secure session/CSRF cookies. | on when DEBUG is off |
-| `DATABASE_URL` | PostgreSQL connection URL (most hosts provide this). | SQLite |
+| `DATABASE_URL` | Optional PostgreSQL connection URL. If set, it takes precedence over SQLite settings. | unset |
+| `SQLITE_PATH` | Optional SQLite database file path. Leave unset to use `db.sqlite3` in the project folder. | `db.sqlite3` in the project folder |
 | `DEMO_PASSWORD` | Password for demo accounts created by `seed_demo`. | `1234Demo!` |
 | `REDIS_URL` | Channel layer for several processes. Optional. | in-memory |
 
@@ -107,22 +108,23 @@ WebSocket endpoint: `/ws/notifications/`. It uses the authenticated Django sessi
 
 The repository includes a `Procfile` for Render. This is a Django ASGI application: use Daphne, not the default `gunicorn app:app` command for a Flask app.
 
-1. Create a Render PostgreSQL database in the same region as the web service. In the web service's Environment settings, set `DATABASE_URL` to that database's **Internal Database URL**. SQLite is not suitable for a persistent Render deployment.
-2. Set the web service's **Build Command** to:
+1. This setup uses SQLite on Render's default ephemeral filesystem; data can be lost when the service restarts, spins down, or redeploys. No persistent disk or external database is used.
+2. In the web service's Environment settings, make sure `DATABASE_URL`, `USE_POSTGRES`, and `SQLITE_PATH` are not set. This selects the default SQLite file at `db.sqlite3` in the project folder. If `SQLITE_PATH` is currently set to `/var/data/db.sqlite3`, remove it because this setup has no disk mounted at `/var/data`.
+3. Set the web service's **Build Command** to:
 
    ```sh
    pip install -r requirements.txt && python manage.py collectstatic --noinput
    ```
 
-3. Set the web service's **Start Command** to:
+4. Set the web service's **Start Command** to:
 
    ```sh
    python manage.py migrate --noinput && exec daphne -b 0.0.0.0 -p $PORT skilltrack_config.asgi:application
    ```
 
    The same command is in the `Procfile`; if Render is configured to use the `Procfile`, select that instead of setting a separate start command. Migrations run at startup before Daphne launches.
-4. In the web service's Environment settings, set `DJANGO_SECRET_KEY` to a generated secret and leave `DJANGO_DEBUG` unset (it defaults off). Render provides `RENDER_EXTERNAL_HOSTNAME`; Django uses it for allowed hosts, and derives the corresponding HTTPS CSRF origin. Add `DJANGO_ALLOWED_HOSTS` only if you use a custom domain.
-5. Deploy. The existing `training/migrations/0001_initial.py` is already committed; do not generate or replace it for this deployment. The start command applies it to the Render database.
-6. If you want demo accounts, run `python manage.py seed_demo` once from the Render Shell after deployment, with `DEMO_PASSWORD` set to a strong password. Do not seed demo accounts on a public site unless you intend to expose them.
+5. Set `DJANGO_SECRET_KEY` to a generated secret and leave `DJANGO_DEBUG` unset (it defaults off). Render provides `RENDER_EXTERNAL_HOSTNAME`; Django uses it for allowed hosts and derives the corresponding HTTPS CSRF origin. Add `DJANGO_ALLOWED_HOSTS` only if you use a custom domain.
+6. Deploy. The existing `training/migrations/0001_initial.py` is already committed; do not generate or replace it for this deployment. The start command applies it to SQLite.
+7. Keep the service to one instance. SQLite and the default in-memory Channels layer are intended for a single instance. If you want demo accounts, run `python manage.py seed_demo` once from the Render Shell after deployment, with `DEMO_PASSWORD` set to a strong password.
 
-Keep the service to one instance while using the default in-memory Channels layer. Configure Redis with `REDIS_URL` before scaling to multiple instances. Static files are served by WhiteNoise after `collectstatic`.
+Static files are served by WhiteNoise after `collectstatic`.
