@@ -7,8 +7,16 @@ from training.models import Module, Quiz, SkillScore, Enrollment, Badge, Task, N
 class Command(BaseCommand):
     help = 'Create or update the original SkillTrack demo accounts, modules and sample learning data.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--reset-passwords',
+            action='store_true',
+            help='Set the demo password for existing demo accounts as well as newly created accounts.',
+        )
+
     def handle(self, *args, **options):
         User = get_user_model()
+        demo_password = os.environ.get('DEMO_PASSWORD', '1234Demo!')
         users = [
             ('sohan','Hasanul','Islam Sohan','sohan232-35-583@diu.edu.bd','Employee','AI & Backend Engineering'),
             ('tanvir','Tanvir','Hossain','tanvir232-35-118@diu.edu.bd','Manager','Engineering Management'),
@@ -21,9 +29,12 @@ class Command(BaseCommand):
                 'marks':3450 if username=='sohan' else 3200 if username=='tanvir' else 2980,
             })
             if created:
-                u.set_password(os.environ.get('DEMO_PASSWORD', '1234Demo!')); u.save()
+                u.set_password(demo_password); u.save(update_fields=['password'])
             else:
                 u.role=role; u.department=dept; u.save(update_fields=['role','department'])
+                if options['reset_passwords']:
+                    u.set_password(demo_password)
+                    u.save(update_fields=['password'])
         modules = [
             ('M101','Spring Boot & Microservices 101','Backend Engineering','Intermediate','Build resilient microservices with Spring Boot 3, REST APIs, JPA/Hibernate, and Python AI service integration.',['Spring Boot','Backend']),
             ('M102','Applied AI & Data Analytics Mastery','Artificial Intelligence','Advanced','Design hybrid content-based and skill-gap recommendation models in Python with cold-start onboarding fallback.',['Data & AI Analysis','AI']),
@@ -61,4 +72,7 @@ class Command(BaseCommand):
                 'assigned_by':manager,'deadline':due,'status':status,'description':'Complete the assigned training activity.'})
         Notification.objects.get_or_create(user=sohan,type='Recommendation',
             message='AI Mentor recommended Applied AI & Data Analytics Mastery based on your skill gap.')
-        self.stdout.write(self.style.SUCCESS('SkillTrack demo data is ready. New demo accounts use DEMO_PASSWORD (default: 1234Demo!).'))
+        self.stdout.write(self.style.SUCCESS(
+            'SkillTrack demo data is ready. Demo accounts use DEMO_PASSWORD '
+            '(default: 1234Demo!) when created or when --reset-passwords is used.'
+        ))

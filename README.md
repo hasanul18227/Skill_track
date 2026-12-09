@@ -27,15 +27,15 @@ python manage.py runserver
 Open http://127.0.0.1:8000/.
 
 ## Demo accounts
-The `seed_demo` command creates the original demo accounts if they do not exist. For newly created demo accounts, the password is `1234Demo!` unless you set the `DEMO_PASSWORD` environment variable first.
+The `seed_demo` command creates the original demo accounts if they do not exist. For newly created demo accounts, the password is `1234Demo!` unless you set the `DEMO_PASSWORD` environment variable first. Use `python manage.py seed_demo --reset-passwords` to apply that password to existing demo accounts too.
 
-| Username | Role |
-|---|---|
-| `sohan` | Employee |
-| `tanvir` | Manager |
-| `shumaiya` | HR |
+| Username | Password | Role |
+|---|---|---|
+| `sohan` | `1234Demo!` | Employee |
+| `tanvir` | `1234Demo!` | Manager |
+| `shumaiya` | `1234Demo!` | HR |
 
-Change demo passwords before using this outside a local classroom/demo environment. Demo accounts are seeded only when absent; running the seed command does not overwrite existing passwords.
+These are public demo credentials. Do not use them for real users or sensitive data. The Render start command seeds sample data and resets these three demo passwords on each service startup.
 
 ## Employee–Manager messaging
 - Employees can start a support conversation with an active Manager by choosing **Training Request**, **Training Issue**, or **General Question**.
@@ -119,12 +119,12 @@ The repository includes a `Procfile` for Render. This is a Django ASGI applicati
 4. Set the web service's **Start Command** to:
 
    ```sh
-   python manage.py migrate --noinput && exec daphne -b 0.0.0.0 -p $PORT skilltrack_config.asgi:application
+   python manage.py migrate --noinput && python manage.py seed_demo --reset-passwords && exec daphne -b 0.0.0.0 -p $PORT skilltrack_config.asgi:application
    ```
 
-   The same command is in the `Procfile`; if Render is configured to use the `Procfile`, select that instead of setting a separate start command. Migrations run at startup before Daphne launches.
+   The same command is in the `Procfile`; if Render is configured to use the `Procfile`, select that instead of setting a separate start command. Migrations and demo seeding run at startup before Daphne launches.
 5. Set `DJANGO_SECRET_KEY` to a generated secret and leave `DJANGO_DEBUG` unset (it defaults off). Render provides `RENDER_EXTERNAL_HOSTNAME`; Django uses it for allowed hosts and derives the corresponding HTTPS CSRF origin. Add `DJANGO_ALLOWED_HOSTS` only if you use a custom domain.
 6. Deploy. The existing `training/migrations/0001_initial.py` is already committed; do not generate or replace it for this deployment. The start command applies it to SQLite.
-7. Keep the service to one instance. SQLite and the default in-memory Channels layer are intended for a single instance. If you want demo accounts, run `python manage.py seed_demo` once from the Render Shell after deployment, with `DEMO_PASSWORD` set to a strong password.
+7. Keep the service to one instance. SQLite and the default in-memory Channels layer are intended for a single instance. The startup command recreates demo data after a fresh ephemeral-database start and resets all three demo passwords to `DEMO_PASSWORD` (default: `1234Demo!`).
 
 Static files are served by WhiteNoise after `collectstatic`.

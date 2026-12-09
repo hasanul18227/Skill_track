@@ -4,11 +4,26 @@ from datetime import date
 from django.test import TestCase
 from django.utils import timezone
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 
 from .models import Certificate, Conversation, DirectMessage, Enrollment, Module, Notification, ProfilePhoto, Quiz, Task
 
 User = get_user_model()
 PASSWORD = "StrongPass123!"
+
+
+class DemoAccountSeedCommandTests(TestCase):
+    def test_reset_passwords_flag_applies_default_password_to_all_demo_accounts(self):
+        sohan = User.objects.create_user(username="sohan", password="PreviousPass123!", role="Employee")
+
+        call_command("seed_demo", verbosity=0)
+        sohan.refresh_from_db()
+        self.assertTrue(sohan.check_password("PreviousPass123!"))
+
+        call_command("seed_demo", reset_passwords=True, verbosity=0)
+        for username in ("sohan", "tanvir", "shumaiya"):
+            with self.subTest(username=username):
+                self.assertTrue(User.objects.get(username=username).check_password("1234Demo!"))
 
 
 class EmployeeManagerMessagingTests(TestCase):
