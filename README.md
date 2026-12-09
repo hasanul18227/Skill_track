@@ -103,17 +103,26 @@ WebSocket endpoint: `/ws/notifications/`. It uses the authenticated Django sessi
 | `DEMO_PASSWORD` | Password for demo accounts created by `seed_demo`. | `1234Demo!` |
 | `REDIS_URL` | Channel layer for several processes. Optional. | in-memory |
 
-## Deploying to a host
+## Deploying to Render
 
-1. Create a PostgreSQL database on the host and copy its URL.
-2. Generate a secret key: `python -c "import secrets; print(secrets.token_urlsafe(50))"`.
-3. Set the environment variables above on the host (`DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL`). Do **not** set `DJANGO_DEBUG`.
-4. Build command: `pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput`
-5. Start command: `daphne -b 0.0.0.0 -p $PORT skilltrack_config.asgi:application`
-   - Use Daphne (ASGI). A WSGI server such as gunicorn cannot serve the real-time WebSocket notifications.
-   - Keep one process. The default channel layer is in memory; add `REDIS_URL` before running more than one.
-6. Before the first deploy, run `python manage.py makemigrations training` locally and commit the generated `training/migrations/0001_initial.py`. The project was delivered without migration files, so the host cannot create the tables until that file exists.
-7. Optional: run `python manage.py seed_demo` once from the host shell (after setting `DEMO_PASSWORD`) to create the demo accounts. Skip this on a public site if you do not want demo logins.
-8. Manager and HR accounts cannot be self-registered. Create them in `/admin/` by setting their `role` field.
+The repository includes a `Procfile` for Render. This is a Django ASGI application: use Daphne, not the default `gunicorn app:app` command for a Flask app.
 
-Notes: free SQLite files are lost on most hosts after a redeploy, so use PostgreSQL for anything beyond a local demo. Static files are served by WhiteNoise after `collectstatic`.
+1. Create a Render PostgreSQL database in the same region as the web service. In the web service's Environment settings, set `DATABASE_URL` to that database's **Internal Database URL**. SQLite is not suitable for a persistent Render deployment.
+2. Set the web service's **Build Command** to:
+
+   ```sh
+   pip install -r requirements.txt && python manage.py collectstatic --noinput
+   ```
+
+3. Set the web service's **Start Command** to:
+
+   ```sh
+   python manage.py migrate --noinput && exec daphne -b 0.0.0.0 -p $PORT skilltrack_config.asgi:application
+   ```
+
+   The same command is in the `Procfile`; if Render is configured to use the `Procfile`, select that instead of setting a separate start command. Migrations run at startup before Daphne launches.
+4. In the web service's Environment settings, set `DJANGO_SECRET_KEY` to a generated secret and leave `DJANGO_DEBUG` unset (it defaults off). Render provides `RENDER_EXTERNAL_HOSTNAME`; Django uses it for allowed hosts, and derives the corresponding HTTPS CSRF origin. Add `DJANGO_ALLOWED_HOSTS` only if you use a custom domain.
+5. Deploy. The existing `training/migrations/0001_initial.py` is already committed; do not generate or replace it for this deployment. The start command applies it to the Render database.
+6. If you want demo accounts, run `python manage.py seed_demo` once from the Render Shell after deployment, with `DEMO_PASSWORD` set to a strong password. Do not seed demo accounts on a public site unless you intend to expose them.
+
+Keep the service to one instance while using the default in-memory Channels layer. Configure Redis with `REDIS_URL` before scaling to multiple instances. Static files are served by WhiteNoise after `collectstatic`.
